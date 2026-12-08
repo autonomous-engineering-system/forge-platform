@@ -3,6 +3,36 @@ import XCTest
 @testable import ForgePlatformInstallerCore
 
 final class ManagedInstallerHistoricalAssemblyQualificationTests: XCTestCase {
+    func testRealSignedReleaseFixturesAreRejectedAtExpiry() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures")
+        let original = root.appendingPathComponent("historical-public-0414")
+        let trust = try SealedInstallerReleaseTrustConfiguration.decodeJSONResource(
+            Data(contentsOf: original.appendingPathComponent("ForgePlatformInstallerReleaseTrust.json")))
+        func expiration(of bytes: Data) throws -> Date {
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+            let timestamp = try XCTUnwrap(object["expires_at"] as? String)
+            return try XCTUnwrap(CanonicalRFC3339UTC.parse(timestamp))
+        }
+        for (directory, tag) in [("historical-public-0414", "forge-platform-installer-v0.4.14"),
+                                 ("historical-public-0420", "forge-platform-installer-v0.4.20")] {
+            let bytes = try Data(contentsOf: root.appendingPathComponent(directory).appendingPathComponent("ForgePlatformInstallerReleaseDescriptor.json"))
+            let expiresAt = try expiration(of: bytes)
+            XCTAssertNoThrow(try GitHubInstallerReleaseDescriptor.decodePrimary(bytes: bytes, trustConfiguration: trust,
+                expectedChannel: .stable, expectedTag: tag, observedAt: HistoricalPublishedSourceFixture.observedAt))
+            XCTAssertThrowsError(try GitHubInstallerReleaseDescriptor.decodePrimary(bytes: bytes, trustConfiguration: trust,
+                expectedChannel: .stable, expectedTag: tag, observedAt: expiresAt))
+        }
+        let primary = try Data(contentsOf: original.appendingPathComponent("ForgePlatformInstallerReleaseDescriptor.json"))
+        let companion = try Data(contentsOf: original.appendingPathComponent("ForgePlatformInstallerHelperDescriptor.json"))
+        let tag = "forge-platform-installer-v0.4.14"
+        let expiresAt = try expiration(of: companion)
+        XCTAssertNoThrow(try GitHubInstallerReleaseDescriptor.decodeCompanion(bytes: companion, primaryBytes: primary,
+            trustConfiguration: trust, expectedChannel: .stable, expectedTag: tag, observedAt: HistoricalPublishedSourceFixture.observedAt))
+        XCTAssertThrowsError(try GitHubInstallerReleaseDescriptor.decodeCompanion(bytes: companion, primaryBytes: primary,
+            trustConfiguration: trust, expectedChannel: .stable, expectedTag: tag, observedAt: expiresAt))
+    }
+
     func testPublishedOriginalSignatureThroughRealPrivateCorrelationAndDurableInspection() async throws {
         let fixture = try HistoricalPublishedSourceFixture()
         defer { try? FileManager.default.removeItem(at: fixture.root) }

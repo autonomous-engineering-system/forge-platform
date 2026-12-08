@@ -101,7 +101,7 @@ final class ManagedInstallerHistoricalDeniedAttemptTests: XCTestCase {
         let trust = f.current.sealed.resources.releaseTrust
         let bytes = try Data(contentsOf: published.appendingPathComponent("ForgePlatformInstallerReleaseDescriptor.json"))
         let primary = try GitHubInstallerReleaseDescriptor.decodePrimary(bytes: bytes, trustConfiguration: trust,
-            expectedChannel: .stable, expectedTag: "forge-platform-installer-v0.4.20", observedAt: Date())
+            expectedChannel: .stable, expectedTag: "forge-platform-installer-v0.4.20", observedAt: HistoricalPublishedSourceFixture.observedAt)
         let legacy = try XCTUnwrap(primary.verifiedReleaseRecord(for: "arm64"))
         let provenance = try SealedInstallerReleaseProvenance.decodeJSONResource(Data(contentsOf: published.appendingPathComponent("ForgePlatformInstallerReleaseProvenance.json")))
         let old = ManagedInstallerHelperSealedTrustContext(codeSigning: try .init(bundleIdentifier: trust.expectedBundleIdentifier,
@@ -199,7 +199,7 @@ private struct DeniedAttemptSourceFetch: GitHubInstallerReleaseDescriptorFetchin
     let bytes: Data
     func latestReleaseTag(for repository: String) async -> Result<GitHubInstallerReleaseTagReadback, InstallerSelfUpdateFailure> { .failure(.init(.releaseMetadataRejected)) }
     func releaseDescriptor(repository: String, tag: String, descriptorAssetName: String) async -> Result<GitHubInstallerReleaseDescriptorReadback, InstallerSelfUpdateFailure> {
-        guard tag == "forge-platform-installer-v0.4.20", let readback = try? GitHubInstallerReleaseDescriptorReadback(bytes: bytes, observedAt: Date()) else { return .failure(.init(.releaseMetadataRejected)) }
+        guard tag == "forge-platform-installer-v0.4.20", let readback = try? GitHubInstallerReleaseDescriptorReadback(bytes: bytes, observedAt: HistoricalPublishedSourceFixture.observedAt) else { return .failure(.init(.releaseMetadataRejected)) }
         return .success(readback)
     }
 }
