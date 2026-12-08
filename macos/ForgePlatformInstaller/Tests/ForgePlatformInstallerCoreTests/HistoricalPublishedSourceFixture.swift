@@ -7,6 +7,9 @@ import XCTest
 /// Real published original signatures and actual temporary private IO. Current
 /// Apple signing/process and product adapters remain explicitly source models.
 struct HistoricalPublishedSourceFixture {
+    // Model an observation within the original signed releases’ validity windows.
+    static let observedAt = Date(timeIntervalSince1970: 1_792_497_600) // 2026-10-20 12:00 UTC
+
     let root: URL
     let state: URL
     let bootstrap: URL
@@ -34,9 +37,9 @@ struct HistoricalPublishedSourceFixture {
         let compositionTrust = try SealedCompositionCatalogTrustConfiguration.decodeJSONResource(Data(contentsOf: published.appendingPathComponent("ForgePlatformInstallerCompositionCatalogTrust.json")))
         let bytes = try Data(contentsOf: published.appendingPathComponent("ForgePlatformInstallerReleaseDescriptor.json"))
         let primary = try GitHubInstallerReleaseDescriptor.decodePrimary(bytes: bytes, trustConfiguration: trust,
-            expectedChannel: .stable, expectedTag: "forge-platform-installer-v0.4.14", observedAt: Date())
+            expectedChannel: .stable, expectedTag: "forge-platform-installer-v0.4.14", observedAt: HistoricalPublishedSourceFixture.observedAt)
         let joined = try GitHubInstallerReleaseDescriptor.decodeCompanion(bytes: Data(contentsOf: published.appendingPathComponent("ForgePlatformInstallerHelperDescriptor.json")),
-            primaryBytes: bytes, trustConfiguration: trust, expectedChannel: .stable, expectedTag: "forge-platform-installer-v0.4.14", observedAt: Date())
+            primaryBytes: bytes, trustConfiguration: trust, expectedChannel: .stable, expectedTag: "forge-platform-installer-v0.4.14", observedAt: HistoricalPublishedSourceFixture.observedAt)
         originalRecord = try XCTUnwrap(primary.verifiedReleaseRecord(for: "arm64", helperPackage: joined.assets.first(where: { $0.architecture == "arm64" })?.helperPackage))
         let version = try InstallerVersion("0.4.15"), sequence: UInt64 = 40
         let provenance = try SealedInstallerReleaseProvenance(provenanceSHA256: SealedInstallerReleaseProvenance.canonicalSHA256(
@@ -131,7 +134,7 @@ struct HistoricalPublishedSourceFetch: GitHubInstallerReleaseDescriptorFetching 
     func releaseDescriptor(repository: String, tag: String, descriptorAssetName: String) async -> Result<GitHubInstallerReleaseDescriptorReadback, InstallerSelfUpdateFailure> {
         guard tag == "forge-platform-installer-v0.4.14", ["ForgePlatformInstallerReleaseDescriptor.json", "ForgePlatformInstallerHelperDescriptor.json"].contains(descriptorAssetName),
             let bytes = try? Data(contentsOf: root.appendingPathComponent(descriptorAssetName)) else { return .failure(.init(.releaseMetadataRejected)) }
-        guard let readback = try? GitHubInstallerReleaseDescriptorReadback(bytes: bytes, observedAt: Date()) else { return .failure(.init(.releaseMetadataRejected)) }
+        guard let readback = try? GitHubInstallerReleaseDescriptorReadback(bytes: bytes, observedAt: HistoricalPublishedSourceFixture.observedAt) else { return .failure(.init(.releaseMetadataRejected)) }
         return .success(readback)
     }
 }
