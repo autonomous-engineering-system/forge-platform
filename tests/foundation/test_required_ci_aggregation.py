@@ -66,7 +66,7 @@ class RequiredCIAggregationTests(unittest.TestCase):
         for step in python_job.split("      - ")[1:]:
             if re.search(r"^        if:", step, re.MULTILINE):
                 self.assertTrue(step.startswith("name: Retain exact hosted root source qualification\n")
-                    or step.startswith("uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"))
+                    or step.startswith("uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"))
                 self.assertIn("if: github.event_name == 'push' && github.ref == 'refs/heads/main'", step)
                 self.assertNotIn("sh scripts/validate.sh", step)
         self.assertIn("run: sh scripts/validate.sh", python_job)
